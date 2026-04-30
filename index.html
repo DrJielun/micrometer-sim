@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Micrometer Simulator Pro - Calibrated</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            background-color: #f0f2f5; padding-top: 20px;
+        }
+        .container {
+            background: #ffffff; padding: 30px; border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center;
+            width: 850px; border: 1px solid #dcdfe3;
+        }
+        #micrometer-svg { background-color: #fff; border-radius: 8px; margin-bottom: 20px; }
+        .readout-box {
+            font-size: 42px; font-weight: 800; color: #1a1a1b;
+            background: #f1f3f5; padding: 10px 40px; border-radius: 8px;
+            display: inline-block; margin-bottom: 20px; min-width: 200px;
+            font-family: 'Courier New', monospace; border: 2px solid #ced4da; cursor: pointer;
+        }
+        .hidden-readout { color: transparent; background: #dee2e6; border-color: #dee2e6; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 10px 0; }
+        .slider-wrap { grid-column: span 2; }
+        input[type="range"] { width: 100%; height: 8px; border-radius: 5px; accent-color: #155d7a; cursor: pointer; }
+        button { padding: 12px; cursor: pointer; font-weight: bold; border-radius: 6px; border: none; transition: 0.3s; text-transform: uppercase; }
+        .btn-blue { background: #155d7a; color: white; }
+        .btn-sec { background: #6c757d; color: white; }
+        .label { font-size: 11px; font-weight: bold; color: #495057; text-transform: uppercase; margin-bottom: 8px; display: block; }
+        .quiz-panel { margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 10px; border: 1px solid #e9ecef; }
+        #user-answer { padding: 10px; font-size: 18px; width: 100px; text-align: center; border: 2px solid #ced4da; border-radius: 4px; font-weight: bold; }
+        
+        .score-counter {
+            margin-bottom: 15px;
+            font-weight: bold;
+            font-size: 18px;
+            color: #155d7a;
+            background: #e7f3f7;
+            display: inline-block;
+            padding: 5px 20px;
+            border-radius: 20px;
+            border: 1px solid #155d7a;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h2>ITE CE ME Micrometer Interactive Quiz</h2>
+
+    <div class="score-counter">Current Streak: <span id="streak-count">0</span></div>
+    <br>
+
+    <div class="readout-box" id="display" onclick="toggleReadout()">0.00 mm</div>
+
+    <svg id="micrometer-svg" width="800" height="300" viewBox="0 0 800 300">
+        <defs>
+            <linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" style="stop-color:#ffffff" />
+                <stop offset="30%" style="stop-color:#dee2e6" />
+                <stop offset="50%" style="stop-color:#ced4da" />
+                <stop offset="100%" style="stop-color:#adb5bd" />
+            </linearGradient>
+            <pattern id="knurl" x1="0" y1="0" x2="10" y2="10" patternUnits="userSpaceOnUse">
+                <path d="M 0 0 L 10 10 M 10 0 L 0 10" stroke="#999" stroke-width="0.5" />
+            </pattern>
+        </defs>
+
+        <path d="M 100 100 A 100 100 0 1 0 350 100" fill="none" stroke="#155d7a" stroke-width="40" stroke-linecap="round" />
+        <rect x="100" y="80" width="30" height="40" fill="#155d7a" />
+        <rect x="130" y="80" width="8" height="40" fill="#495057" />
+
+        <rect id="moving-rod" x="138" y="83" width="350" height="34" fill="url(#metal)" stroke="#868e96" />
+
+        <g id="sleeve-group">
+            <rect x="350" y="70" width="220" height="60" fill="url(#metal)" stroke="#868e96" />
+            <line x1="350" y1="100" x2="570" y2="100" stroke="#000" stroke-width="1.5" />
+            <g id="sleeve-marks"></g>
+        </g>
+
+        <g id="moving-thimble">
+            <path d="M 0 -30 L 50 -20 L 50 40 L 0 50 Z" fill="#f8f9fa" stroke="#868e96" transform="translate(0, 100)"/>
+            <rect x="50" y="70" width="130" height="80" fill="#ced4da" stroke="#868e96" />
+            <rect x="50" y="70" width="130" height="80" fill="url(#knurl)" opacity="0.4"/>
+            <rect x="180" y="85" width="50" height="50" fill="#e9ecef" stroke="#adb5bd" />
+            <path d="M 230 85 Q 245 85 245 110 Q 245 135 230 135 Z" fill="#495057" />
+            <g id="thimble-marks"></g>
+        </g>
+    </svg>
+
+    <div class="controls">
+        <div class="slider-wrap">
+            <span class="label">Turn Thimble</span>
+            <input type="range" id="micrometer-slider" min="0" max="2500" value="0">
+        </div>
+        <button class="btn-blue" onclick="randomChallenge()">New Challenge</button>
+        <button class="btn-sec" onclick="toggleReadout()">Hide/Show Reading</button>
+    </div>
+
+    <div class="quiz-panel">
+        <span class="label">Practice Mode</span>
+        <div class="input-group">
+            <input type="number" id="user-answer" step="0.01" placeholder="0.00">
+            <button class="btn-blue" onclick="checkAnswer()">Submit</button>
+        </div>
+        <div id="feedback" style="margin-top:10px; height: 20px;"></div>
+    </div>
+</div>
+
+<script>
+    const slider = document.getElementById('micrometer-slider');
+    const display = document.getElementById('display');
+    const movingThimble = document.getElementById('moving-thimble');
+    const movingRod = document.getElementById('moving-rod');
+    const sleeveMarks = document.getElementById('sleeve-marks');
+    const thimbleMarks = document.getElementById('thimble-marks');
+    const feedback = document.getElementById('feedback');
+    const streakDisplay = document.getElementById('streak-count');
+
+    const SCALE_PX = 8; 
+    let streak = 0; 
+    let solved = true; // Track if current challenge is solved
+
+    // Sleeve Marks logic
+    for (let i = 0; i <= 25; i++) {
+        const x = 350 + (i * SCALE_PX);
+        sleeveMarks.innerHTML += `<line x1="${x}" y1="100" x2="${x}" y2="${i%5===0?80:90}" stroke="black" />`;
+        if (i % 5 === 0) {
+            sleeveMarks.innerHTML += `<text x="${x}" y="78" font-size="11" font-weight="bold" text-anchor="middle">${i}</text>`;
+        }
+        if (i < 25) {
+            const hx = x + (SCALE_PX / 2);
+            sleeveMarks.innerHTML += `<line x1="${hx}" y1="100" x2="${hx}" y2="110" stroke="#555" />`;
+        }
+    }
+
+    function drawThimbleMarks(val) {
+        thimbleMarks.innerHTML = '';
+        const rotationProgress = (val % 0.50) / 0.50;
+        const spacing = 8; 
+        
+        for (let i = -10; i <= 60; i++) {
+            const markVal = (i + 50) % 50;
+            const yPos = 100 - (i * spacing) + (rotationProgress * spacing * 50);
+            
+            if (yPos > 75 && yPos < 125) {
+                let len = (markVal % 5 === 0) ? 20 : 10;
+                thimbleMarks.innerHTML += `<line x1="0" y1="${yPos}" x2="${len}" y2="${yPos}" stroke="black" />`;
+                if (markVal % 5 === 0) {
+                    thimbleMarks.innerHTML += `<text x="${len + 2}" y="${yPos + 3}" font-size="9" font-weight="bold">${markVal}</text>`;
+                }
+            }
+        }
+    }
+
+    function update() {
+        const val = parseFloat(slider.value) / 100;
+        display.innerText = val.toFixed(2) + " mm";
+        const travel = val * SCALE_PX;
+
+        movingThimble.setAttribute('transform', `translate(${350 + travel}, 0)`);
+        movingRod.setAttribute('transform', `translate(${travel}, 0)`);
+        drawThimbleMarks(val);
+    }
+
+    function toggleReadout() { 
+        // RESET STREAK: If currently hidden and user reveals it before solving
+        if (display.classList.contains('hidden-readout') && !solved) {
+            streak = 0;
+            streakDisplay.innerText = streak;
+            feedback.innerHTML = "<span style='color:orange; font-weight:bold;'>Streak reset: Answer revealed!</span>";
+        }
+        display.classList.toggle('hidden-readout'); 
+    }
+
+    function checkAnswer() {
+        const actual = (slider.value / 100).toFixed(2);
+        const user = parseFloat(document.getElementById('user-answer').value).toFixed(2);
+        
+        if (user === actual) {
+            if (!solved) { // Only increment once per unique challenge
+                streak++;
+                solved = true;
+            }
+            feedback.innerHTML = "<span style='color:green; font-weight:bold;'>✓ Correct!</span>";
+            display.classList.remove('hidden-readout');
+        } else {
+            streak = 0; 
+            feedback.innerHTML = "<span style='color:red; font-weight:bold;'>✗ Try again!</span>";
+        }
+        streakDisplay.innerText = streak;
+    }
+
+    function randomChallenge() {
+        slider.value = Math.floor(Math.random() * 2501);
+        display.classList.add('hidden-readout');
+        feedback.innerText = "";
+        document.getElementById('user-answer').value = "";
+        solved = false; // Mark new challenge as unsolved
+        update();
+    }
+
+    slider.addEventListener('input', update);
+    update();
+</script>
+
+</body>
+</html>
