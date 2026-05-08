@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Micrometer Simulator Pro - Calibrated</title>
+    <title>Micrometer Simulator Pro - Challenge Mode</title>
     <style>
         body {
             font-family: 'Segoe UI', sans-serif;
@@ -49,8 +49,7 @@
 <body>
 
 <div class="container">
-
-    <h2>ITE CE ME Micrometer Interactive Quiz</h2>
+    <h2>ITE ME Micrometer Assessment Tool</h2>
 
     <div class="score-counter">Current Streak: <span id="streak-count">0</span></div>
     <br>
@@ -94,18 +93,18 @@
 
     <div class="controls">
         <div class="slider-wrap">
-            <span class="label">Turn Thimble</span>
+            <span class="label">Adjust Measurement (Practice Only)</span>
             <input type="range" id="micrometer-slider" min="0" max="2500" value="0">
         </div>
         <button class="btn-blue" onclick="randomChallenge()">New Challenge</button>
-        <button class="btn-sec" onclick="toggleReadout()">Hide/Show Reading</button>
+        <button class="btn-sec" onclick="toggleReadout()">Show/Hide Answer</button>
     </div>
 
     <div class="quiz-panel">
-        <span class="label">Practice Mode</span>
+        <span class="label">Input Measurement (mm)</span>
         <div class="input-group">
             <input type="number" id="user-answer" step="0.01" placeholder="0.00">
-            <button class="btn-blue" onclick="checkAnswer()">Submit</button>
+            <button class="btn-blue" onclick="checkAnswer()">Submit Answer</button>
         </div>
         <div id="feedback" style="margin-top:10px; height: 20px;"></div>
     </div>
@@ -123,9 +122,10 @@
 
     const SCALE_PX = 8; 
     let streak = 0; 
-    let solved = true; // Track if current challenge is solved
+    let solved = true; 
+    let challengeActive = false;
+    let isInternalUpdate = false; // Flag to prevent streak reset during auto-generation
 
-    // Sleeve Marks logic
     for (let i = 0; i <= 25; i++) {
         const x = 350 + (i * SCALE_PX);
         sleeveMarks.innerHTML += `<line x1="${x}" y1="100" x2="${x}" y2="${i%5===0?80:90}" stroke="black" />`;
@@ -159,6 +159,15 @@
 
     function update() {
         const val = parseFloat(slider.value) / 100;
+
+        // ONLY Reset streak if the move is NOT internal and a challenge is active
+        if (!isInternalUpdate && challengeActive && !solved) {
+            streak = 0;
+            streakDisplay.innerText = streak;
+            feedback.innerHTML = "<span style='color:orange; font-weight:bold;'>Streak reset: Slider moved during challenge!</span>";
+            challengeActive = false; 
+        }
+
         display.innerText = val.toFixed(2) + " mm";
         const travel = val * SCALE_PX;
 
@@ -168,7 +177,6 @@
     }
 
     function toggleReadout() { 
-        // RESET STREAK: If currently hidden and user reveals it before solving
         if (display.classList.contains('hidden-readout') && !solved) {
             streak = 0;
             streakDisplay.innerText = streak;
@@ -179,30 +187,44 @@
 
     function checkAnswer() {
         const actual = (slider.value / 100).toFixed(2);
-        const user = parseFloat(document.getElementById('user-answer').value).toFixed(2);
+        const userIn = document.getElementById('user-answer').value;
+        if (userIn === "") return;
+
+        const user = parseFloat(userIn).toFixed(2);
         
         if (user === actual) {
-            if (!solved) { // Only increment once per unique challenge
+            if (!solved) {
                 streak++;
                 solved = true;
+                challengeActive = false; 
             }
             feedback.innerHTML = "<span style='color:green; font-weight:bold;'>✓ Correct!</span>";
             display.classList.remove('hidden-readout');
         } else {
             streak = 0; 
-            feedback.innerHTML = "<span style='color:red; font-weight:bold;'>✗ Try again!</span>";
+            feedback.innerHTML = "<span style='color:red; font-weight:bold;'>✗ Incorrect! Try again.</span>";
         }
         streakDisplay.innerText = streak;
     }
 
     function randomChallenge() {
+        isInternalUpdate = true; // LOCK the penalty logic
+        
         slider.value = Math.floor(Math.random() * 2501);
         display.classList.add('hidden-readout');
         feedback.innerText = "";
         document.getElementById('user-answer').value = "";
-        solved = false; // Mark new challenge as unsolved
-        update();
+        solved = false; 
+        challengeActive = true; 
+        
+        update(); 
+        
+        isInternalUpdate = false; // UNLOCK for user interaction
     }
+
+    document.getElementById('user-answer').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') checkAnswer();
+    });
 
     slider.addEventListener('input', update);
     update();
